@@ -1,0 +1,12 @@
+{
+  "name": "ai-digital-twin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI Digital Twin - Autonomous Inbox & Calendar Executive Assistant",
+  "scripts": {
+    "start": "start-all.bat",
+    "backend": "cd backend && npm run dev",
+    "frontend": "cd frontend && npm run dev",
+    "n8n": "n8n"
+  }
+}

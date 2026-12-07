@@ -1,0 +1,119 @@
+{
+  "name": "🤖 Digital Twin — Per-User Triage (Sub-Workflow)",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            { "name": "userId",  "type": "string" },
+            { "name": "email",   "type": "string" },
+            { "name": "name",    "type": "string" },
+            { "name": "triageUrl", "type": "string" }
+          ]
+        }
+      },
+      "id": "n8n-input",
+      "name": "User Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [160, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the per-user triage request from workflow input\nconst userId    = $input.first().json.userId;\nconst email     = $input.first().json.email;\nconst name      = $input.first().json.name;\nconst triageUrl = $input.first().json.triageUrl || `http://localhost:5000/n8n/triage/${userId}`;\n\nconsole.log(`[Sub-Workflow] Starting triage for user: ${name} <${email}>`);\n\nreturn [{\n  json: { userId, email, name, triageUrl, startedAt: new Date().toISOString() }\n}];"
+      },
+      "id": "prepare-request",
+      "name": "Prepare Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.triageUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-n8n-secret",  "value": "dt_n8n_secret_2026" },
+            { "name": "Content-Type",   "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"maxEmails\": 5 }",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "call-triage-api",
+      "name": "Call Triage API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "check-ok",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "check-result",
+      "name": "Success?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconsole.log(`✅ [${data.email}] Triage done — processed: ${data.processed}, skipped: ${data.skipped}`);\n\nif (data.results && data.results.length > 0) {\n  for (const r of data.results) {\n    const pct = Math.round((r.confidence || 0) * 100);\n    console.log(`  • [${r.category}] \"${r.subject}\" → ${r.action} (${pct}% confidence) — status: ${r.status}`);\n    if (r.meetLink) console.log(`    📅 Meet: ${r.meetLink}`);\n  }\n}\n\nreturn [$input.first()];"
+      },
+      "id": "log-success",
+      "name": "Log Success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconsole.error(`❌ Triage FAILED for userId=${data.userId || '?'} — ${data.error || JSON.stringify(data)}`);\nreturn [$input.first()];"
+      },
+      "id": "log-error",
+      "name": "Log Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 420]
+    }
+  ],
+  "connections": {
+    "User Input": {
+      "main": [[{ "node": "Prepare Request", "type": "main", "index": 0 }]]
+    },
+    "Prepare Request": {
+      "main": [[{ "node": "Call Triage API", "type": "main", "index": 0 }]]
+    },
+    "Call Triage API": {
+      "main": [[{ "node": "Success?", "type": "main", "index": 0 }]]
+    },
+    "Success?": {
+      "main": [
+        [{ "node": "Log Success", "type": "main", "index": 0 }],
+        [{ "node": "Log Error",   "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "meta": { "instanceId": "ai-digital-twin-local" },
+  "pinData": {}
+}
