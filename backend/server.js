@@ -11,6 +11,21 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Ensure MongoDB is connected in serverless/Vercel invocations where startServer() is not called
+app.use(async (req, res, next) => {
+  if (req.path === '/' || process.env.SKIP_DB_CONNECT === '1') {
+    return next();
+  }
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    console.error('Database connection middleware error:', err.message);
+    res.status(500).json({ error: 'Database connection failed' });
+  }
+});
+
 app.use('/auth', authRoutes);
 app.use('/emails', emailRoutes);
 app.use('/slack', slackRoutes);

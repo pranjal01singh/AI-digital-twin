@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const test = require('node:test');
+process.env.SKIP_DB_CONNECT = '1';
 const app = require('../server');
 
 function request(path) {
